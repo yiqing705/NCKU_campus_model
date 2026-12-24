@@ -176,6 +176,43 @@ labelToggle.onclick=()=>{
 }
 labelToggle.dataset.visible='false'
 for(const item of scene.children)if(item.userData.campusLabel)item.visible=false
+let walking=false
+const pressed=new Set(),up=new T.Vector3(0,1,0)
+const walkButton=document.querySelector('#walk')
+function blocked(x,z){
+  for(const building of buildings){
+    const points=building.footprint
+    let inside=false
+    for(let i=0,j=points.length-1;i<points.length;j=i++){
+      const [xi,zi]=points[i],[xj,zj]=points[j]
+      if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)inside=!inside
+    }
+    if(inside)return true
+  }
+  return false
+}
+walkButton.onclick=()=>{
+  walking=!walking
+  document.body.dataset.walking=String(walking)
+  walkButton.textContent=walking?'離開步行':'步行漫遊'
+  controls.enableZoom=!walking;controls.enablePan=!walking
+  if(walking){
+    camera.position.set(0,1.7,0);controls.target.set(0,1.7,-24)
+    controls.minPolarAngle=Math.PI/2-.43;controls.maxPolarAngle=Math.PI/2+.43
+    document.querySelector('#status').textContent='步行漫遊｜WASD 移動，拖曳轉向，Shift 快走；建物足跡會阻擋通行'
+  }else{
+    controls.minPolarAngle=0;controls.maxPolarAngle=Math.PI*.49
+    controls.target.set(0,0,0);camera.position.set(0,480,390)
+    document.querySelector('#status').textContent=`校本部範圍｜${buildings.length} 棟 OSM 建物｜${campus.routes.length} 條道路/步道｜${campus.trees.length} 筆樹木位置`
+  }
+  controls.update()
+}
+window.addEventListener('keydown',event=>{
+  if(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(event.code))event.preventDefault()
+  pressed.add(event.code)
+})
+window.addEventListener('keyup',event=>pressed.delete(event.code))
+window.addEventListener('blur',()=>pressed.clear())
 const picker=document.querySelector('#places')
 const named=buildings.filter(b=>b.name).slice(0,120)
 for(const b of named){const option=new Option(b.name,b.id);picker.add(option)}
@@ -191,7 +228,26 @@ window.addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight)
 })
-function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}
+let last=performance.now()
+function animate(now=performance.now()){
+  requestAnimationFrame(animate)
+  const dt=Math.min(.05,(now-last)/1000);last=now
+  if(walking){
+    const forward=new T.Vector3().subVectors(controls.target,camera.position).setY(0).normalize()
+    const right=new T.Vector3().crossVectors(forward,up).normalize()
+    const direction=new T.Vector3()
+    if(pressed.has('KeyW'))direction.add(forward)
+    if(pressed.has('KeyS'))direction.sub(forward)
+    if(pressed.has('KeyD'))direction.add(right)
+    if(pressed.has('KeyA'))direction.sub(right)
+    if(direction.lengthSq()){
+      direction.normalize().multiplyScalar(dt*(pressed.has('ShiftLeft')||pressed.has('ShiftRight')?22:8))
+      const x=camera.position.x+direction.x,z=camera.position.z+direction.z
+      if(!blocked(x,z)){camera.position.x=x;camera.position.z=z;controls.target.x+=direction.x;controls.target.z+=direction.z}
+    }
+  }
+  controls.update();renderer.render(scene,camera)
+}
 animate()
 
 const status=document.querySelector('#status')
