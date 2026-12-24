@@ -5,7 +5,8 @@ import campus from '../data/ncku-campus.json'
 const scene=new T.Scene()
 scene.background=new T.Color(0xaecbd0)
 scene.fog=new T.Fog(0xaecbd0,1250,2800)
-const camera=new T.PerspectiveCamera(52,innerWidth/innerHeight,.5,5000)
+const overviewFov=52,walkFov=44
+const camera=new T.PerspectiveCamera(overviewFov,innerWidth/innerHeight,.5,5000)
 camera.position.set(0,820,680)
 const renderer=new T.WebGLRenderer({antialias:true,alpha:false})
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))
@@ -77,7 +78,7 @@ function addLabel(text,x,z,scale=1){
   sprite.userData.campusLabel=true;scene.add(sprite)
 }
 
-const buildings=campus.buildings
+const buildings=campus.buildings,buildingMeshes=new Map()
 for(const building of buildings){
   const height=building.height||building.levels*3.5||8
   const base=colors[building.facadeMaterial]||colors[building.building]||colors.yes
@@ -93,6 +94,7 @@ for(const building of buildings){
   mesh.position.y=.1;mesh.castShadow=true;mesh.receiveShadow=true
   mesh.userData={buildingId:building.id,name:building.name,height,levels:building.levels}
   scene.add(mesh)
+  buildingMeshes.set(building.id,mesh)
   const floors=building.levels&&height/building.levels>=2.4&&height/building.levels<=4.5
     ?building.levels:Math.max(1,Math.round(height/3.4))
   const floorHeight=height/floors
@@ -193,36 +195,124 @@ for(const item of scene.children)if(item.userData.campusLabel)item.visible=false
 let walking=false,flying=false,lastSpaceDown=0
 const pressed=new Set(),up=new T.Vector3(0,1,0)
 const walkButton=document.querySelector('#walk')
-function blocked(x,z){
-  for(const building of buildings){
-    const points=building.footprint
-    let inside=false
-    for(let i=0,j=points.length-1;i<points.length;j=i++){
-      const [xi,zi]=points[i],[xj,zj]=points[j]
-      if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)inside=!inside
-    }
-    if(inside)return true
+const enterButton=document.querySelector('#enter-building'),exitButton=document.querySelector('#exit-building')
+let currentBuilding=null,interiorGroup=null,exitPosition=null
+function footprintState(points,x,z){
+  let inside=false,distance=Infinity
+  for(let i=0,j=points.length-1;i<points.length;j=i++){
+    const [xi,zi]=points[i],[xj,zj]=points[j]
+    if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)inside=!inside
+    const dx=xj-xi,dz=zj-zi,lengthSq=dx*dx+dz*dz
+    const t=lengthSq?T.MathUtils.clamp(((x-xi)*dx+(z-zi)*dz)/lengthSq,0,1):0
+    distance=Math.min(distance,Math.hypot(x-(xi+dx*t),z-(zi+dz*t)))
   }
-  return false
+  return {inside,distance}
+}
+function interiorPoint(points){
+  const [cx,cz]=center(points),middle=footprintState(points,cx,cz)
+  if(middle.inside&&middle.distance>.8)return [cx,cz]
+  const xs=points.map(point=>point[0]),zs=points.map(point=>point[1])
+  const step=Math.max(.5,Math.min(2,Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...zs)-Math.min(...zs))/24))
+  let best=null
+  for(let x=Math.min(...xs)+step/2;x<Math.max(...xs);x+=step)for(let z=Math.min(...zs)+step/2;z<Math.max(...zs);z+=step){
+    const state=footprintState(points,x,z)
+    if(state.inside&&(!best||state.distance>best.distance))best={x,z,distance:state.distance}
+  }
+  return best?[best.x,best.z]:[cx,cz]
+}
+function nearestOutside(building,x,z){
+  const points=building.footprint,[cx,cz]=center(points)
+  let best=null
+  for(let i=1;i<points.length;i++){
+    const [x0,z0]=points[i-1],[x1,z1]=points[i],dx=x1-x0,dz=z1-z0,lengthSq=dx*dx+dz*dz
+    const t=lengthSq?T.MathUtils.clamp(((x-x0)*dx+(z-z0)*dz)/lengthSq,0,1):0
+    const px=x0+dx*t,pz=z0+dz*t,distance=Math.hypot(x-px,z-pz)
+    if(!best||distance<best.distance){
+      const nx=px-cx,nz=pz-cz,n=Math.hypot(nx,nz)||1
+      best={distance,x:px+nx/n*2,z:pz+nz/n*2}
+    }
+  }
+  return best?{x:best.x,z:best.z}:{x,z}
+}
+function blocked(x,z){
+  if(currentBuilding){
+    const state=footprintState(currentBuilding.footprint,x,z)
+    return !state.inside||state.distance<.7
+  }
+  return buildings.some(building=>{
+    const state=footprintState(building.footprint,x,z)
+    return state.inside||state.distance<.85
+  })
+}
+function enterBuilding(building){
+  if(!walking||flying||currentBuilding)return
+  const mesh=buildingMeshes.get(building.id)
+  if(!mesh)return
+  exitPosition=nearestOutside(building,camera.position.x,camera.position.z)
+  currentBuilding=building
+  const [x,z]=interiorPoint(building.footprint)
+  const height=building.height||building.levels*3.5||8
+  const wallHeight=Math.max(2.8,Math.min(4.2,height))
+  interiorGroup=new T.Group()
+  const floor=new T.Mesh(new T.ShapeGeometry(localShape(building.footprint)),new T.MeshStandardMaterial({color:0xb7b09f,roughness:.95}))
+  floor.rotation.x=-Math.PI/2;floor.position.y=.12;interiorGroup.add(floor)
+  const wallColor=new T.Color(colors[building.facadeMaterial]||colors[building.building]||colors.yes).multiplyScalar(.82).getHex()
+  const wallMaterial=new T.MeshStandardMaterial({color:wallColor,roughness:.9,side:T.DoubleSide})
+  for(let i=1;i<building.footprint.length;i++){
+    const [x0,z0]=building.footprint[i-1],[x1,z1]=building.footprint[i]
+    const dx=x1-x0,dz=z1-z0,length=Math.hypot(dx,dz)
+    if(length<1.2)continue
+    const wall=new T.Mesh(new T.BoxGeometry(length,wallHeight,.24),wallMaterial)
+    wall.position.set((x0+x1)/2,wallHeight/2,(z0+z1)/2)
+    wall.rotation.y=-Math.atan2(dz,dx);interiorGroup.add(wall)
+  }
+  scene.add(interiorGroup);mesh.visible=false;windows.visible=false
+  camera.position.set(x,1.7,z);controls.target.set(x,1.7,z-4)
+  document.body.dataset.interior='true'
+  enterButton.hidden=true;exitButton.hidden=false
+  document.querySelector('#status').textContent=`${building.name||'建物'}｜室內粗模，僅有地板與外牆｜WASD 移動，按「離開建物」返回`
+  controls.update()
+}
+function exitBuilding(){
+  if(!currentBuilding)return
+  buildingMeshes.get(currentBuilding.id).visible=true
+  scene.remove(interiorGroup)
+  interiorGroup.traverse(item=>{if(item.geometry)item.geometry.dispose()})
+  interiorGroup=null;currentBuilding=null;windows.visible=true
+  const x=exitPosition?.x??camera.position.x,z=exitPosition?.z??camera.position.z
+  camera.position.set(x,1.7,z);controls.target.set(x,1.7,z-4)
+  exitPosition=null;document.body.dataset.interior='false'
+  exitButton.hidden=true;enterButton.hidden=walking
+  document.querySelector('#status').textContent='步行漫遊｜WASD 移動，拖曳轉向，Shift 快走；雙擊空白鍵起飛；點選建物可進入粗略室內'
+  controls.update()
 }
 walkButton.onclick=()=>{
   walking=!walking
   flying=false;lastSpaceDown=0
+  if(!walking)exitBuilding()
   document.body.dataset.walking=String(walking)
   document.body.dataset.flying='false'
   walkButton.textContent=walking?'離開步行':'步行漫遊'
+  enterButton.hidden=!walking;exitButton.hidden=true
   controls.enableZoom=!walking;controls.enablePan=!walking
   if(walking){
+    camera.fov=walkFov;camera.updateProjectionMatrix();document.body.dataset.fov=String(walkFov)
     camera.position.set(0,1.7,0);controls.target.set(0,1.7,-24)
     controls.minPolarAngle=Math.PI/2-.43;controls.maxPolarAngle=Math.PI/2+.43
-    document.querySelector('#status').textContent='步行漫遊｜WASD 移動，拖曳轉向，Shift 快走；連按兩下空白鍵起飛'
+    document.querySelector('#status').textContent='步行漫遊｜WASD 移動，拖曳轉向，Shift 快走；雙擊空白鍵起飛；點選建物可進入粗略室內'
   }else{
+    camera.fov=overviewFov;camera.updateProjectionMatrix();document.body.dataset.fov=String(overviewFov)
     controls.minPolarAngle=0;controls.maxPolarAngle=Math.PI*.49
     controls.target.set(0,0,0);camera.position.set(0,480,390)
     document.querySelector('#status').textContent=`校本部範圍｜${buildings.length} 棟 OSM 建物｜${campus.routes.length} 條道路/步道｜${campus.trees.length} 筆樹木位置`
   }
   controls.update()
 }
+enterButton.onclick=()=>{
+  const building=buildings.find(item=>item.id===picker.value)
+  if(building)enterBuilding(building)
+}
+exitButton.onclick=exitBuilding
 window.addEventListener('keydown',event=>{
   if(event.code==='Space'&&walking){
     event.preventDefault()
@@ -251,10 +341,24 @@ for(const b of named){const option=new Option(b.name,b.id);picker.add(option)}
 picker.onchange=()=>{
   const b=buildings.find(item=>item.id===picker.value)
   if(!b)return
+  if(walking){enterButton.hidden=false;document.querySelector('#status').textContent=`已選取 ${b.name||'建物'}｜按「進入建物」查看室內粗模`;return}
   const [x,z]=center(b.footprint),height=b.height||b.levels*3.5||8
   controls.target.set(x,0,z);camera.position.set(x+height*1.8,Math.max(90,height*2.2),z+height*1.7)
   controls.update();picker.value=''
 }
+let pointerStart=null
+const raycaster=new T.Raycaster(),pointer=new T.Vector2()
+renderer.domElement.addEventListener('pointerdown',event=>{pointerStart=[event.clientX,event.clientY]})
+renderer.domElement.addEventListener('pointerup',event=>{
+  if(!walking||flying||currentBuilding||!pointerStart||Math.hypot(event.clientX-pointerStart[0],event.clientY-pointerStart[1])>5){pointerStart=null;return}
+  pointerStart=null
+  const rect=renderer.domElement.getBoundingClientRect()
+  pointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1)
+  raycaster.setFromCamera(pointer,camera)
+  const hit=raycaster.intersectObjects([...buildingMeshes.values()].filter(mesh=>mesh.visible),false)[0]
+  const building=hit&&buildings.find(item=>item.id===hit.object.userData.buildingId)
+  if(building)enterBuilding(building)
+})
 
 window.addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()

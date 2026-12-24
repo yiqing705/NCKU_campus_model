@@ -37,3 +37,9 @@
 - **做法**：自訂 GitHub Actions workflow 使用 `actions/deploy-pages` 時，到 repo Settings → Pages，把 Source 設成 GitHub Actions；設定生效後重跑失敗的 deploy job。
 - **結果**：新 repo 若尚未啟用 Pages，build 和 test 即使成功，deploy 仍會因未建立 Pages deployment 回 404。啟用來源並重跑後可發布到 `owner.github.io/repository/`。
 - **可重用範圍**：新建 repo 並從 workflow 發布靜態網站時；先檢查 Pages 設定，再排查 workflow 權限或站點程式。
+
+## 粗略建物室內漫遊
+
+- **做法**：OSM 足跡沒有入口或室內資料時，提供選單進入或點選建物進入；隱藏實心外殼，替換為低層外牆與地板，並使用足跡邊界緩衝防止相機穿牆。退出按鈕把人移到最近外牆外側。
+- **可重用範圍**：先確認每棟建物可進入和室內尺度的空間底圖；有平面圖或現場照片後，再加入門、樓梯、房間和樓層。
+- **限制**：目前外殼和空房是示意，沒有校正入口位置、隔間或多樓層動線；不能代表建物現況。
