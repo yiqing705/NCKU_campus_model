@@ -31,3 +31,9 @@
 - **做法**：把地面行走和飛行放在同一套 WASD 水平移動上；600 毫秒內雙擊空白鍵切換飛行，飛行中按住空白鍵上升、Shift 下降。切回地面時固定回到 1.7 公尺視線高度。
 - **可重用範圍**：校園/園區低模需要同時檢查地面通路和屋頂或整體高度時。用明確雙擊門檻避免單次空白鍵誤切模式。
 - **限制**：創造模式不套用建物碰撞，飛行後可穿過屋頂；回地面會落到地面視線高度，尚未做多樓層落點或室內碰撞。
+
+## GitHub Pages 初次部署
+
+- **做法**：自訂 GitHub Actions workflow 使用 `actions/deploy-pages` 時，到 repo Settings → Pages，把 Source 設成 GitHub Actions；設定生效後重跑失敗的 deploy job。
+- **結果**：新 repo 若尚未啟用 Pages，build 和 test 即使成功，deploy 仍會因未建立 Pages deployment 回 404。啟用來源並重跑後可發布到 `owner.github.io/repository/`。
+- **可重用範圍**：新建 repo 並從 workflow 發布靜態網站時；先檢查 Pages 設定，再排查 workflow 權限或站點程式。
