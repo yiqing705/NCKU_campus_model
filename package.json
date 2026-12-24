@@ -7,6 +7,7 @@
   "scripts": {
     "build": "esbuild src/main.js --bundle --minify --outfile=campus.js",
     "build:pages": "npm run build && node scripts/package-pages.cjs",
+    "dev": "node scripts/serve.cjs",
     "import:osm": "node scripts/import-osm-campus.cjs",
     "test": "node tests/campus-data.test.cjs && node tests/browser.test.cjs"
   },
@@ -15,6 +16,7 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
-    "playwright-core": "^1.66.0"
+    "playwright-core": "^1.66.0",
+    "proj4": "^2.23.0"
   }
 }

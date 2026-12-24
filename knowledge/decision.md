@@ -12,3 +12,8 @@
 - **問題**：舊遠端 `yiqing705/CCSH_model` 的名稱和內容屬於另一個校園專案。
 - **建議**：新專案保持在 `NCKU_campus_model`，待建立同名新 GitHub repository 後再設定 remote；不要將成大內容推入 CCSH 儲存庫。
 - **狀態**：GitHub connector 沒有建立 repository 的可用工具，且本機 Git 沒有推送憑證。可先完成本機 commit 和建模工作。
+
+## 校方 CAD 圖的再發布
+
+- **問題**：總務處公開提供的 2012 全校 DWG 可幫助校正，但頁面未明確說明 CAD 或直接擷取幾何的再發布授權。
+- **建議**：原始 DWG、LibreDWG 和大型轉換檔只留在本機 `references/`；公開模型先以 OSM 的 ODbL 資料為主，並只把校方 CAD 當作視覺核對依據。若要把直接擷取的 CAD 幾何放入公開 repo，先確認校方使用條款。

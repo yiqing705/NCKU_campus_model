@@ -18,6 +18,12 @@
 
 ```sh
 npm ci
+npm run dev
+```
+
+開啟本機預覽網址 `http://127.0.0.1:4173`。建置 Pages 發布內容及執行測試：
+
+```sh
 npm run build:pages
 npm test
 ```
