@@ -190,7 +190,7 @@ labelToggle.onclick=()=>{
 }
 labelToggle.dataset.visible='false'
 for(const item of scene.children)if(item.userData.campusLabel)item.visible=false
-let walking=false
+let walking=false,flying=false,lastSpaceDown=0
 const pressed=new Set(),up=new T.Vector3(0,1,0)
 const walkButton=document.querySelector('#walk')
 function blocked(x,z){
@@ -207,13 +207,15 @@ function blocked(x,z){
 }
 walkButton.onclick=()=>{
   walking=!walking
+  flying=false;lastSpaceDown=0
   document.body.dataset.walking=String(walking)
+  document.body.dataset.flying='false'
   walkButton.textContent=walking?'離開步行':'步行漫遊'
   controls.enableZoom=!walking;controls.enablePan=!walking
   if(walking){
     camera.position.set(0,1.7,0);controls.target.set(0,1.7,-24)
     controls.minPolarAngle=Math.PI/2-.43;controls.maxPolarAngle=Math.PI/2+.43
-    document.querySelector('#status').textContent='步行漫遊｜WASD 移動，拖曳轉向，Shift 快走；建物足跡會阻擋通行'
+    document.querySelector('#status').textContent='步行漫遊｜WASD 移動，拖曳轉向，Shift 快走；連按兩下空白鍵起飛'
   }else{
     controls.minPolarAngle=0;controls.maxPolarAngle=Math.PI*.49
     controls.target.set(0,0,0);camera.position.set(0,480,390)
@@ -222,6 +224,22 @@ walkButton.onclick=()=>{
   controls.update()
 }
 window.addEventListener('keydown',event=>{
+  if(event.code==='Space'&&walking){
+    event.preventDefault()
+    if(event.repeat)return
+    pressed.add('Space')
+    const now=performance.now()
+    if(now-lastSpaceDown<320){
+      flying=!flying
+      document.body.dataset.flying=String(flying)
+      if(!flying){camera.position.y=1.7;controls.target.y=1.7}
+      document.querySelector('#status').textContent=flying
+        ?'創造模式｜WASD 飛行，空白鍵上升，Shift 下降；連按兩下空白鍵落地'
+        :'步行漫遊｜WASD 移動，拖曳轉向，Shift 快走；連按兩下空白鍵起飛'
+      lastSpaceDown=0
+    }else lastSpaceDown=now
+    return
+  }
   if(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(event.code))event.preventDefault()
   pressed.add(event.code)
 })
@@ -255,9 +273,17 @@ function animate(now=performance.now()){
     if(pressed.has('KeyD'))direction.add(right)
     if(pressed.has('KeyA'))direction.sub(right)
     if(direction.lengthSq()){
-      direction.normalize().multiplyScalar(dt*(pressed.has('ShiftLeft')||pressed.has('ShiftRight')?22:8))
+      direction.normalize().multiplyScalar(dt*(flying?18:(pressed.has('ShiftLeft')||pressed.has('ShiftRight')?22:8)))
       const x=camera.position.x+direction.x,z=camera.position.z+direction.z
-      if(!blocked(x,z)){camera.position.x=x;camera.position.z=z;controls.target.x+=direction.x;controls.target.z+=direction.z}
+      if(flying||!blocked(x,z)){camera.position.x=x;camera.position.z=z;controls.target.x+=direction.x;controls.target.z+=direction.z}
+    }
+    if(flying){
+      const vertical=(pressed.has('Space')?1:0)-((pressed.has('ShiftLeft')||pressed.has('ShiftRight'))?1:0)
+      if(vertical){
+        const rise=vertical*dt*14
+        camera.position.y=Math.max(1.7,camera.position.y+rise)
+        controls.target.y=Math.max(1.7,controls.target.y+rise)
+      }
     }
   }
   controls.update();renderer.render(scene,camera)
