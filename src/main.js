@@ -229,7 +229,7 @@ window.addEventListener('keydown',event=>{
     if(event.repeat)return
     pressed.add('Space')
     const now=performance.now()
-    if(now-lastSpaceDown<320){
+    if(now-lastSpaceDown<600){
       flying=!flying
       document.body.dataset.flying=String(flying)
       if(!flying){camera.position.y=1.7;controls.target.y=1.7}
