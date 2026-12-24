@@ -1,0 +1,198 @@
+import * as T from 'three'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import campus from '../data/ncku-campus.json'
+
+const scene=new T.Scene()
+scene.background=new T.Color(0xaecbd0)
+scene.fog=new T.Fog(0xaecbd0,1250,2800)
+const camera=new T.PerspectiveCamera(52,innerWidth/innerHeight,.5,5000)
+camera.position.set(0,820,680)
+const renderer=new T.WebGLRenderer({antialias:true,alpha:false})
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))
+renderer.setSize(innerWidth,innerHeight)
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFSoftShadowMap
+renderer.outputColorSpace=T.SRGBColorSpace
+renderer.toneMapping=T.ACESFilmicToneMapping
+renderer.toneMappingExposure=1.12
+document.body.append(renderer.domElement)
+
+scene.add(new T.HemisphereLight(0xe6f2f0,0x747064,2.0))
+const sun=new T.DirectionalLight(0xfff0d8,3.2)
+sun.position.set(-420,720,-300)
+sun.castShadow=true
+sun.shadow.mapSize.set(2048,2048)
+sun.shadow.camera.left=-900;sun.shadow.camera.right=900
+sun.shadow.camera.top=900;sun.shadow.camera.bottom=-900
+sun.shadow.bias=-.00025
+scene.add(sun)
+
+const controls=new OrbitControls(camera,renderer.domElement)
+controls.target.set(0,0,80)
+controls.enableDamping=true
+controls.dampingFactor=.065
+controls.minDistance=55
+controls.maxDistance=1800
+controls.maxPolarAngle=Math.PI*.49
+
+const ground=new T.Mesh(new T.PlaneGeometry(2200,2200),new T.MeshStandardMaterial({color:0x668167,roughness:1}))
+ground.rotation.x=-Math.PI/2
+ground.position.y=-.15
+ground.receiveShadow=true
+scene.add(ground)
+
+const colors={
+  university:0xbab5a9, school:0xc7c0b2, dormitory:0xc4ae92,
+  apartments:0xb8b0a4, yes:0xaaa99f, industrial:0xaaa99a,
+}
+const sideMats=new Map(),roofMats=new Map()
+const windowMatrices=[]
+function material(cache,color,roughness){
+  if(!cache.has(color))cache.set(color,new T.MeshStandardMaterial({color,roughness}))
+  return cache.get(color)
+}
+function localShape(points){
+  const shape=new T.Shape()
+  shape.moveTo(points[0][0],-points[0][1])
+  for(const [x,z] of points.slice(1))shape.lineTo(x,-z)
+  shape.closePath()
+  return shape
+}
+function center(points){
+  const p=points.slice(0,-1)
+  return p.reduce((out,q)=>[out[0]+q[0]/p.length,out[1]+q[1]/p.length],[0,0])
+}
+function addLabel(text,x,z,scale=1){
+  const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=192
+  const ctx=canvas.getContext('2d')
+  ctx.fillStyle='#16352fe8';ctx.beginPath();ctx.roundRect(8,8,1008,176,28);ctx.fill()
+  ctx.strokeStyle='#d8cfaa';ctx.lineWidth=5;ctx.stroke()
+  ctx.fillStyle='#fff7dd';ctx.font='600 82px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,512,96,970)
+  const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace
+  const sprite=new T.Sprite(new T.SpriteMaterial({map:texture,transparent:true,depthTest:false}))
+  sprite.position.set(x,Math.max(11,scale*1.3),z)
+  sprite.scale.set(Math.max(30,Math.min(115,text.length*5.5)),Math.max(6,Math.min(22,text.length*1.05)),1)
+  sprite.userData.campusLabel=true;scene.add(sprite)
+}
+
+const buildings=campus.buildings
+for(const building of buildings){
+  const height=building.height||building.levels*3.5||8
+  const color=colors[building.building]||colors.yes
+  const geometry=new T.ExtrudeGeometry(localShape(building.footprint),{depth:height,bevelEnabled:false,curveSegments:1})
+  geometry.rotateX(-Math.PI/2)
+  geometry.computeVertexNormals()
+  const mesh=new T.Mesh(geometry,[material(sideMats,color,.82),material(roofMats,new T.Color(color).multiplyScalar(.79).getHex(),.92)])
+  mesh.position.y=.1;mesh.castShadow=true;mesh.receiveShadow=true
+  mesh.userData={buildingId:building.id,name:building.name,height,levels:building.levels}
+  scene.add(mesh)
+  const floors=building.levels&&height/building.levels>=2.4&&height/building.levels<=4.5
+    ?building.levels:Math.max(1,Math.round(height/3.4))
+  const floorHeight=height/floors
+  const footprintCenter=center(building.footprint)
+  for(let i=1;i<building.footprint.length;i++){
+    const [x0,z0]=building.footprint[i-1],[x1,z1]=building.footprint[i]
+    const dx=x1-x0,dz=z1-z0,length=Math.hypot(dx,dz)
+    if(length<7)continue
+    const tangent={x:dx/length,z:dz/length}
+    let nx=dz/length,nz=-dx/length
+    const mx=(x0+x1)/2,mz=(z0+z1)/2
+    if((mx-footprintCenter[0])*nx+(mz-footprintCenter[1])*nz<0){nx=-nx;nz=-nz}
+    const count=Math.floor(length/4.1)
+    if(!count)continue
+    const rotation=Math.atan2(-tangent.z,tangent.x)
+    const width=Math.min(1.55,length/count*.55),windowHeight=Math.min(1.25,floorHeight*.48)
+    for(let floor=0;floor<floors;floor++)for(let window=0;window<count;window++){
+      const along=(window+.5)/count
+      const object=new T.Object3D()
+      object.position.set(x0+dx*along+nx*.045,floor*floorHeight+floorHeight*.55,z0+dz*along+nz*.045)
+      object.rotation.y=rotation
+      object.scale.set(width,windowHeight,.11)
+      object.updateMatrix()
+      windowMatrices.push(object.matrix.clone())
+    }
+  }
+  if(building.name){const [x,z]=center(building.footprint);addLabel(building.name,x,z,height)}
+}
+const windows=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial({color:0x607b7b,roughness:.3,metalness:.12}),windowMatrices.length)
+windowMatrices.forEach((matrix,index)=>windows.setMatrixAt(index,matrix))
+windows.castShadow=true;scene.add(windows)
+
+const groundColors={grass:0x719069,park:0x80966d,forest:0x72896b,recreation_ground:0x8a9473,
+  reservoir:0x709ca0,water:0x709ca0,pitch:0x778d66,meadow:0x84956c}
+for(const area of campus.grounds){
+  const key=area.kind==='grassland'?'meadow':area.kind
+  const shape=localShape(area.outline)
+  const mesh=new T.Mesh(new T.ShapeGeometry(shape),new T.MeshStandardMaterial({color:groundColors[key]||0x77886a,roughness:.96}))
+  mesh.rotation.x=-Math.PI/2;mesh.position.y=.02;mesh.receiveShadow=true;scene.add(mesh)
+}
+
+const roadGroups=new Map()
+for(const route of campus.routes){
+  const width=route.highway==='service'?3.6:route.highway==='residential'?5.4:
+    route.highway==='tertiary'?6.2:route.highway==='footway'||route.highway==='path'?1.65:
+    route.highway==='steps'?1.3:2.6
+  const isRoad=['primary','secondary','tertiary','residential','service','unclassified','living_street'].includes(route.highway)
+  const color=isRoad?0x777972:route.highway==='steps'?0xb4a58c:0xc7bea6
+  if(!roadGroups.has(color))roadGroups.set(color,{vertices:[],indices:[]})
+  const group=roadGroups.get(color)
+  for(let i=1;i<route.points.length;i++){
+    const [x0,z0]=route.points[i-1],[x1,z1]=route.points[i]
+    const dx=x1-x0,dz=z1-z0,length=Math.hypot(dx,dz)
+    if(length<.35||length>170)continue
+    const ox=-dz/length*width/2,oz=dx/length*width/2,base=group.vertices.length/3
+    group.vertices.push(x0+ox,.035,z0+oz,x0-ox,.035,z0-oz,x1-ox,.035,z1-oz,x1+ox,.035,z1+oz)
+    group.indices.push(base,base+1,base+2,base,base+2,base+3)
+  }
+}
+for(const [color,group] of roadGroups){
+  const roadGeometry=new T.BufferGeometry()
+  roadGeometry.setAttribute('position',new T.Float32BufferAttribute(group.vertices,3))
+  roadGeometry.setIndex(group.indices);roadGeometry.computeVertexNormals()
+  const paths=new T.Mesh(roadGeometry,new T.MeshStandardMaterial({color,side:T.DoubleSide,roughness:1}))
+  paths.receiveShadow=true;scene.add(paths)
+}
+
+for(const tree of campus.trees){
+  const [x,z]=tree.point,r=tree.height?Math.max(2.1,tree.height*.12):2.6,h=tree.height||8
+  const crown=new T.Mesh(new T.IcosahedronGeometry(r,1),new T.MeshStandardMaterial({color:0x507451,roughness:1}))
+  crown.position.set(x,h*.88,z);crown.scale.y=1.05;crown.castShadow=true;scene.add(crown)
+  const trunk=new T.Mesh(new T.CylinderGeometry(.18,.28,h*.68,7),new T.MeshStandardMaterial({color:0x685445,roughness:1}))
+  trunk.position.set(x,h*.34,z);trunk.castShadow=true;scene.add(trunk)
+}
+
+const boundaryMat=new T.LineBasicMaterial({color:0xe6dcae,transparent:true,opacity:.9})
+for(const ring of campus.campusBoundary.outer){
+  const line=new T.LineLoop(new T.BufferGeometry().setFromPoints(ring.map(([x,z])=>new T.Vector3(x,.48,z))),boundaryMat)
+  scene.add(line)
+}
+
+const labelToggle=document.querySelector('#labels')
+labelToggle.onclick=()=>{
+  const visible=labelToggle.dataset.visible!=='true'
+  labelToggle.dataset.visible=String(visible)
+  labelToggle.textContent=visible?'隱藏建物名':'顯示建物名'
+  for(const item of scene.children)if(item.userData.campusLabel)item.visible=visible
+}
+labelToggle.dataset.visible='false'
+for(const item of scene.children)if(item.userData.campusLabel)item.visible=false
+const picker=document.querySelector('#places')
+const named=buildings.filter(b=>b.name).slice(0,120)
+for(const b of named){const option=new Option(b.name,b.id);picker.add(option)}
+picker.onchange=()=>{
+  const b=buildings.find(item=>item.id===picker.value)
+  if(!b)return
+  const [x,z]=center(b.footprint),height=b.height||b.levels*3.5||8
+  controls.target.set(x,0,z);camera.position.set(x+height*1.8,Math.max(90,height*2.2),z+height*1.7)
+  controls.update();picker.value=''
+}
+
+window.addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight)
+})
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}
+animate()
+
+const status=document.querySelector('#status')
+status.textContent=`校本部範圍｜${buildings.length} 棟 OSM 建物｜${campus.routes.length} 條道路/步道｜${campus.trees.length} 筆樹木位置`

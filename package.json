@@ -1,0 +1,20 @@
+{
+  "name": "ncku-campus-model",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An explorable 3D base model of National Cheng Kung University campus",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --outfile=campus.js",
+    "build:pages": "npm run build && node scripts/package-pages.cjs",
+    "import:osm": "node scripts/import-osm-campus.cjs",
+    "test": "node tests/campus-data.test.cjs && node tests/browser.test.cjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.0"
+  }
+}

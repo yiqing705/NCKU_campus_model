@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#16352f">
+  <title>成功大學｜校園漫遊模型</title>
+  <style>
+    :root{font-family:system-ui,"Noto Sans TC",sans-serif;color:#fff8e8;background:#173b36;font-synthesis:none}
+    *{box-sizing:border-box}body{margin:0;overflow:hidden}canvas{display:block;touch-action:none}
+    header,footer{position:fixed;z-index:2;background:#12332ee8;backdrop-filter:blur(12px);border:1px solid #ffffff24;border-radius:15px;box-shadow:0 8px 30px #10201b55}
+    header{top:16px;left:16px;padding:13px 17px;max-width:calc(100vw - 32px)}
+    header strong{display:block;font-size:18px;letter-spacing:.08em}header small{display:block;color:#c0ddc3;font-size:11px;margin-bottom:4px}
+    footer{left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:7px;padding:9px;white-space:nowrap}
+    button,select{border:0;border-radius:9px;padding:10px 13px;background:#ffffff17;color:#fff8e8;font:inherit}
+    button{cursor:pointer}button:hover,select:focus{background:#d9e6b8;color:#173b36}select{max-width:min(42vw,300px)}
+    #status{position:fixed;right:16px;top:16px;z-index:2;max-width:42vw;border-radius:10px;padding:9px 12px;background:#12332edb;color:#e5eddb;font-size:12px}
+    #credit{position:fixed;left:12px;bottom:12px;z-index:1;padding:6px 9px;border-radius:8px;background:#12332ed1;color:#eff0d9;font-size:10px}
+    a{color:#e2eec4}
+    @media(max-width:760px){header{top:9px;left:9px;padding:10px 12px}header strong{font-size:15px}footer{bottom:8px;gap:4px;max-width:calc(100vw - 16px);flex-wrap:wrap;justify-content:center}button,select{padding:8px 10px;font-size:12px}#status{right:9px;top:66px;max-width:calc(100vw - 18px);font-size:11px}#credit{bottom:74px;left:8px}}
+  </style>
+</head>
+<body>
+  <header><small>NCKU · 臺南校本部 · 初版建物底圖</small><strong>國立成功大學 校園漫遊</strong></header>
+  <div id="status">載入校園資料…</div>
+  <div id="credit">© OpenStreetMap contributors · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">ODbL 1.0</a></div>
+  <footer><button id="labels">顯示建物名</button><select id="places" aria-label="移至建築"><option value="">移至建築…</option></select></footer>
+  <script src="campus.js"></script>
+</body>
+</html>

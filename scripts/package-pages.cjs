@@ -1,0 +1,8 @@
+const fs = require('node:fs')
+const path = require('node:path')
+const root = path.join(__dirname, '..')
+const dist = path.join(root, 'dist')
+fs.rmSync(dist, {recursive: true, force: true})
+fs.mkdirSync(dist, {recursive: true})
+for (const file of ['index.html', 'campus.js']) fs.copyFileSync(path.join(root, file), path.join(dist, file))
+fs.copyFileSync(path.join(root, 'node_modules/three/LICENSE'), path.join(dist, 'three-LICENSE.txt'))
