@@ -44,6 +44,8 @@ scene.add(ground)
 const colors={
   university:0xbab5a9, school:0xc7c0b2, dormitory:0xc4ae92,
   apartments:0xb8b0a4, yes:0xaaa99f, industrial:0xaaa99a,
+  concrete:0xb7b4ab, stone:0xb9b2a0, brick:0xa98777,
+  glass:0x718684, metal:0x92928b, wood:0xa08060,
 }
 const sideMats=new Map(),roofMats=new Map()
 const windowMatrices=[]
@@ -78,11 +80,16 @@ function addLabel(text,x,z,scale=1){
 const buildings=campus.buildings
 for(const building of buildings){
   const height=building.height||building.levels*3.5||8
-  const color=colors[building.building]||colors.yes
+  const base=colors[building.facadeMaterial]||colors[building.building]||colors.yes
+  const color=new T.Color(base)
+  const seed=Number(building.id.match(/\d+$/)?.[0]||1)
+  color.offsetHSL((seed%9-4)*.004,0,(seed%13-6)*.008)
+  const buildingColor=color.getHex()
   const geometry=new T.ExtrudeGeometry(localShape(building.footprint),{depth:height,bevelEnabled:false,curveSegments:1})
   geometry.rotateX(-Math.PI/2)
   geometry.computeVertexNormals()
-  const mesh=new T.Mesh(geometry,[material(sideMats,color,.82),material(roofMats,new T.Color(color).multiplyScalar(.79).getHex(),.92)])
+  const roofColor=colors[building.roofMaterial]||new T.Color(buildingColor).multiplyScalar(.79).getHex()
+  const mesh=new T.Mesh(geometry,[material(sideMats,buildingColor,.82),material(roofMats,roofColor,.92)])
   mesh.position.y=.1;mesh.castShadow=true;mesh.receiveShadow=true
   mesh.userData={buildingId:building.id,name:building.name,height,levels:building.levels}
   scene.add(mesh)
@@ -119,12 +126,14 @@ windowMatrices.forEach((matrix,index)=>windows.setMatrixAt(index,matrix))
 windows.castShadow=true;scene.add(windows)
 
 const groundColors={grass:0x719069,park:0x80966d,forest:0x72896b,recreation_ground:0x8a9473,
-  reservoir:0x709ca0,water:0x709ca0,pitch:0x778d66,meadow:0x84956c}
+  reservoir:0x709ca0,water:0x709ca0,swimming_pool:0x638f99,pitch:0x778d66,meadow:0x84956c,
+  construction:0x95836b,residential:0x8b897b}
 for(const area of campus.grounds){
   const key=area.kind==='grassland'?'meadow':area.kind
   const shape=localShape(area.outline)
   const mesh=new T.Mesh(new T.ShapeGeometry(shape),new T.MeshStandardMaterial({color:groundColors[key]||0x77886a,roughness:.96}))
   mesh.rotation.x=-Math.PI/2;mesh.position.y=.02;mesh.receiveShadow=true;scene.add(mesh)
+  if(area.name){const [x,z]=center(area.outline);addLabel(area.name,x,z,2)}
 }
 
 const roadGroups=new Map()
@@ -153,12 +162,17 @@ for(const [color,group] of roadGroups){
   paths.receiveShadow=true;scene.add(paths)
 }
 
+const foliageMaterials=[0x507451,0x5b7952,0x687f56,0x46694a].map(color=>new T.MeshStandardMaterial({color,roughness:1}))
 for(const tree of campus.trees){
   const [x,z]=tree.point,r=tree.height?Math.max(2.1,tree.height*.12):2.6,h=tree.height||8
-  const crown=new T.Mesh(new T.IcosahedronGeometry(r,1),new T.MeshStandardMaterial({color:0x507451,roughness:1}))
-  crown.position.set(x,h*.88,z);crown.scale.y=1.05;crown.castShadow=true;scene.add(crown)
   const trunk=new T.Mesh(new T.CylinderGeometry(.18,.28,h*.68,7),new T.MeshStandardMaterial({color:0x685445,roughness:1}))
   trunk.position.set(x,h*.34,z);trunk.castShadow=true;scene.add(trunk)
+  const seed=Number(tree.id.match(/\d+$/)?.[0]||0)
+  for(let i=0;i<4;i++){
+    const crown=new T.Mesh(new T.IcosahedronGeometry(r*(.72+(seed+i*7)%5*.055),1),foliageMaterials[(seed+i)%foliageMaterials.length])
+    crown.position.set(x+Math.sin(seed+i*4)*r*.36,h*(.78+(i%2)*.09),z+Math.cos(seed+i*5)*r*.36)
+    crown.scale.set(1.08,.78,.98);crown.castShadow=true;scene.add(crown)
+  }
 }
 
 const boundaryMat=new T.LineBasicMaterial({color:0xe6dcae,transparent:true,opacity:.9})
