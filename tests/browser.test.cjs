@@ -22,14 +22,22 @@ const {chromium}=require('playwright-core')
   await page.keyboard.down('w')
   await page.waitForTimeout(250)
   await page.keyboard.up('w')
-  await page.keyboard.press('Space')
-  await page.waitForTimeout(140)
-  await page.keyboard.press('Space')
+  await page.evaluate(()=>{
+    const tap=()=>{
+      window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',bubbles:true,cancelable:true}))
+      window.dispatchEvent(new KeyboardEvent('keyup',{code:'Space',bubbles:true,cancelable:true}))
+    }
+    tap();tap()
+  })
   assert.equal(await page.locator('body').getAttribute('data-flying'),'true')
   assert.match(await page.locator('#status').textContent(),/創造模式/)
-  await page.keyboard.press('Space')
-  await page.waitForTimeout(140)
-  await page.keyboard.press('Space')
+  await page.evaluate(()=>{
+    const tap=()=>{
+      window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',bubbles:true,cancelable:true}))
+      window.dispatchEvent(new KeyboardEvent('keyup',{code:'Space',bubbles:true,cancelable:true}))
+    }
+    tap();tap()
+  })
   assert.equal(await page.locator('body').getAttribute('data-flying'),'false')
   await page.locator('#walk').click()
   assert.equal(await page.locator('body').getAttribute('data-walking'),'false')
