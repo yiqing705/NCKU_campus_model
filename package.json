@@ -9,7 +9,7 @@
     "build:pages": "npm run build && node scripts/package-pages.cjs",
     "dev": "node scripts/serve.cjs",
     "import:osm": "node scripts/import-osm-campus.cjs",
-    "test": "node tests/campus-data.test.cjs && node tests/browser.test.cjs"
+    "test": "node tests/campus-data.test.cjs && node tests/interior.test.mjs && node tests/streets.test.mjs && node tests/outdoors.test.mjs && node tests/doors.test.mjs && node tests/browser.test.cjs"
   },
   "dependencies": {
     "three": "^0.187.0"
