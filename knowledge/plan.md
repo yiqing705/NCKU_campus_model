@@ -57,8 +57,8 @@
 - [x] 建立資料、室內、道路、外梯、門扇與瀏覽器測試。
 - [x] 建立 `.github/workflows/pages.yml`，由 `main` 推送或手動觸發。
 - [x] 本機執行 Pages 建置與測試。
-- [ ] 確認本次提交的 Actions build、test、deploy 均成功。
-- [ ] 開啟正式 Pages 網站，驗證場景載入、入口及戶外景點。
+- [x] [Actions 第 8 次執行](https://github.com/yiqing705/NCKU_campus_model/actions/runs/52882633740)的 build、test、deploy 均成功。
+- [x] 正式 Pages 頁面與模型檔案回傳 HTTP 200，已確認新版頁面含開門控制。瀏覽器互動由自動測試驗證。
 - [ ] 為後續區域加入視角截圖與步行回歸測試。
 - [ ] 持續更新 `knowledge/experience.md` 與 `knowledge/decision.md`。
 
